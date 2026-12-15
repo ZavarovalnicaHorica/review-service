@@ -25,7 +25,7 @@ V Swaggerju (samo Development): `POST /dev/review-requests`, nato `GET /reviews?
 
 - `GET /reviews` (filtri `status`, `claimId`, `mine`, `page`, `pageSize`)
 - `GET /reviews/{id}`, `GET /reviews/{id}/history`
-- `POST /reviews/{id}/assign`, `POST /reviews/{id}/release`
+- `POST /reviews/{id}/assign` (brez telesa: prevzameš sam; admin lahko pošlje `{ assigneeId, assigneeName, note }` in dodeli drugemu), `POST /reviews/{id}/release`
 - `POST /reviews/{id}/decision` z `{"decision": "Approved|Rejected|NeedsMoreInfo", "reason": "..."}`. Razlog je obvezen pri Rejected in NeedsMoreInfo.
 - `GET /health/live`, `GET /health/ready`
 

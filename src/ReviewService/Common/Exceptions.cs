@@ -33,6 +33,14 @@ public sealed class ConflictException : ApiException
     }
 }
 
+public sealed class ForbiddenException : ApiException
+{
+    public ForbiddenException(string message)
+        : base(403, "Forbidden", message)
+    {
+    }
+}
+
 public sealed class InvalidRequestException : ApiException
 {
     public InvalidRequestException(string message)

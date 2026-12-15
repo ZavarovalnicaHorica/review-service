@@ -13,6 +13,10 @@ public sealed record ReviewTaskSummaryDto(
     ReviewStatus Status,
     string? AssignedTo,
     string? AssignedToName,
+    DateTimeOffset? AssignedAt,
+    string? AssignedBy,
+    string? AssignedByName,
+    string? AssignmentNote,
     ReviewDecision? Decision,
     DateTimeOffset CreatedAt,
     DateTimeOffset UpdatedAt);
@@ -32,6 +36,9 @@ public sealed record ReviewTaskDetailsDto(
     string? AssignedTo,
     string? AssignedToName,
     DateTimeOffset? AssignedAt,
+    string? AssignedBy,
+    string? AssignedByName,
+    string? AssignmentNote,
     ReviewDecision? Decision,
     string? DecisionReason,
     string? DecidedBy,
@@ -68,6 +75,22 @@ public sealed class ReviewListQuery
     public int PageSize { get; set; } = 20;
 }
 
+/// <summary>Optional body of POST /reviews/{id}/assign. Without a body the caller takes the review.</summary>
+public sealed class AssignRequest
+{
+    /// <summary>Who gets the review. Omit to take it yourself; another user needs the admin role.</summary>
+    [MaxLength(200)]
+    public string? AssigneeId { get; set; }
+
+    /// <summary>Display name of the assignee (the service only knows the caller's own name).</summary>
+    [MaxLength(200)]
+    public string? AssigneeName { get; set; }
+
+    /// <summary>Note for the assignee, e.g. what to check first.</summary>
+    [MaxLength(2000)]
+    public string? Note { get; set; }
+}
+
 /// <summary>Body of POST /reviews/{id}/decision.</summary>
 public sealed class DecideRequest
 {
@@ -81,8 +104,13 @@ public sealed class DecideRequest
 
 public static class ReviewTaskMappings
 {
-    public static ReviewTaskSummaryDto ToSummary(this ReviewTask task)
+    /// <summary>Prefix of the automatic history text when an assignment replaces another one (not a note).</summary>
+    public const string TakenOverPrefix = "Taken over from ";
+
+    /// <param name="assignment">Latest "Assigned" history entry of the task: who assigned it and with which note.</param>
+    public static ReviewTaskSummaryDto ToSummary(this ReviewTask task, ReviewHistoryEntry? assignment = null)
     {
+        var current = task.AssignedTo is null ? null : assignment;
         return new ReviewTaskSummaryDto(
             Id: task.Id,
             ClaimId: task.ClaimId,
@@ -93,13 +121,18 @@ public static class ReviewTaskMappings
             Status: task.Status,
             AssignedTo: task.AssignedTo,
             AssignedToName: task.AssignedToName,
+            AssignedAt: task.AssignedAt,
+            AssignedBy: current?.Actor,
+            AssignedByName: current?.ActorName,
+            AssignmentNote: NoteOf(current),
             Decision: task.Decision,
             CreatedAt: task.CreatedAt,
             UpdatedAt: task.UpdatedAt);
     }
 
-    public static ReviewTaskDetailsDto ToDetails(this ReviewTask task)
+    public static ReviewTaskDetailsDto ToDetails(this ReviewTask task, ReviewHistoryEntry? assignment = null)
     {
+        var current = task.AssignedTo is null ? null : assignment;
         return new ReviewTaskDetailsDto(
             Id: task.Id,
             ClaimId: task.ClaimId,
@@ -115,6 +148,9 @@ public static class ReviewTaskMappings
             AssignedTo: task.AssignedTo,
             AssignedToName: task.AssignedToName,
             AssignedAt: task.AssignedAt,
+            AssignedBy: current?.Actor,
+            AssignedByName: current?.ActorName,
+            AssignmentNote: NoteOf(current),
             Decision: task.Decision,
             DecisionReason: task.DecisionReason,
             DecidedBy: task.DecidedBy,
@@ -123,6 +159,14 @@ public static class ReviewTaskMappings
             CreatedAt: task.CreatedAt,
             UpdatedAt: task.UpdatedAt,
             Version: task.Version);
+    }
+
+    private static string? NoteOf(ReviewHistoryEntry? assignment)
+    {
+        var details = assignment?.Details;
+        return string.IsNullOrWhiteSpace(details) || details.StartsWith(TakenOverPrefix, StringComparison.Ordinal)
+            ? null
+            : details;
     }
 
     public static ReviewHistoryEntryDto ToDto(this ReviewHistoryEntry entry)

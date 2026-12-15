@@ -2,6 +2,7 @@ using Horica.ReviewService.Application;
 using Horica.ReviewService.Auth;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
 using Microsoft.Extensions.Options;
 
 namespace Horica.ReviewService.Api;
@@ -49,11 +50,17 @@ public sealed class ReviewsController : ControllerBase
         return Ok(result);
     }
 
-    /// <summary>Takes the review task (assigns it to the current employee).</summary>
+    /// <summary>
+    /// Takes the review task (assigns it to the current employee). An admin can send
+    /// { "assigneeId", "assigneeName", "note" } to assign it to someone else.
+    /// </summary>
     [HttpPost("{id:guid}/assign")]
-    public async Task<ActionResult<ReviewTaskDetailsDto>> Assign(Guid id, CancellationToken cancellationToken)
+    public async Task<ActionResult<ReviewTaskDetailsDto>> Assign(
+        Guid id,
+        [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] AssignRequest? request,
+        CancellationToken cancellationToken)
     {
-        var result = await _service.AssignAsync(id, GetCurrentUser(), cancellationToken);
+        var result = await _service.AssignAsync(id, request, GetCurrentUser(), cancellationToken);
         return Ok(result);
     }
 
